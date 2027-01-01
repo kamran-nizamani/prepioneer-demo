@@ -21,8 +21,8 @@ const LatEssayGrader = () => {
       return;
     }
 
-    if (essayText.length < 50) {
-      setError('Essay must be at least 50 characters long');
+    if (essayText.trim().length < 50) {
+      setError('Essay must contain at least 50 characters of text');
       return;
     }
 
