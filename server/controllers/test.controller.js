@@ -475,37 +475,22 @@ const freeEssayGrader = require('../services/free-essay-grader.service');
 
 const gradeLatEssay = async (req, res) => {
   try {
-    const { essayText, topic, prompt } = req.body;
     const userId = req.user.userId;
-
-    // Input validation
-    if (!essayText || typeof essayText !== 'string') {
-      return res.status(400).json({ 
-        error: 'Bad Request', 
-        message: 'Essay text is required and must be a string' 
-      });
+    const body = req.body ?? {};
+    let input;
+    try {
+      input = freeEssayGrader.normalizeEssayInput(body.essayText, body.topic, body.prompt);
+    } catch (error) {
+      return res.status(400).json({ error: 'Bad Request', message: error.message });
     }
+    const { essayText, topic } = input;
 
-    if (essayText.length < 50) {
-      return res.status(400).json({ 
-        error: 'Bad Request', 
-        message: 'Essay must be at least 50 characters long' 
-      });
-    }
-
-    if (essayText.length > 5000) {
-      return res.status(400).json({ 
-        error: 'Bad Request', 
-        message: 'Essay must not exceed 5000 characters' 
-      });
-    }
-
-    console.log(`📝 Grading LAT essay for user ${userId}: ${topic || 'General'} (${essayText.length} chars)`);
+    console.log(`📝 Grading LAT essay for user ${userId}: ${topic} (${essayText.length} chars)`);
 
     // PRIMARY: Use free essay grader (no API key required)
     let gradingResult = null;
     try {
-      gradingResult = freeEssayGrader.gradeEssay(essayText, topic || prompt || 'General LAT Essay');
+      gradingResult = freeEssayGrader.gradeEssay(essayText, topic);
       console.log(`✅ Free grader produced score: ${gradingResult.overallScore}/10`);
     } catch (freeErr) {
       console.warn('⚠️ Free grader failed, will try GPT fallback if available:', freeErr.message);
@@ -517,7 +502,7 @@ const gradeLatEssay = async (req, res) => {
       const hasOpenAIKey = process.env.OPENAI_API_KEY && process.env.OPENAI_API_KEY !== 'YOUR_GPT_4_API_KEY_HERE';
       if (hasOpenAIKey) {
         try {
-          gradingResult = await gptService.gradeEssay(essayText, topic || prompt || 'General LAT Essay');
+          gradingResult = await gptService.gradeEssay(essayText, topic);
           console.log(`✅ GPT grader produced score: ${gradingResult.overallScore}/10`);
         } catch (gptErr) {
           console.error('❌ GPT grader also failed:', gptErr.message);
@@ -532,7 +517,7 @@ const gradeLatEssay = async (req, res) => {
     const essaySubmission = await prisma.latEssaySubmission.create({
       data: {
         userId: userId,
-        topic: topic || prompt || 'General LAT Essay',
+        topic,
         essayText: essayText,
         essayLength: gradingResult.essayLength || essayText.length,
         wordCount: gradingResult.wordCount || essayText.split(/\s+/).length,

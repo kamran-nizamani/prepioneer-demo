@@ -16,6 +16,29 @@ const RUBRIC = {
   language: 15       // grammar, vocabulary, clarity
 };
 
+/** Normalize validated input before scoring or persistence. */
+function normalizeEssayInput(essayText, topic, prompt) {
+  if (typeof essayText !== 'string' || !essayText.trim()) {
+    throw new Error('Essay text is required and must be a non-empty string');
+  }
+  if (essayText.length > 5000) {
+    throw new Error('Essay must not exceed 5000 characters');
+  }
+  const text = essayText.trim();
+  if (text.length < 50) {
+    throw new Error('Essay must contain at least 50 characters of text');
+  }
+  for (const [name, value] of [['Topic', topic], ['Prompt', prompt]]) {
+    if (value != null && typeof value !== 'string') {
+      throw new Error(name + ' must be a string');
+    }
+  }
+  return {
+    essayText: text,
+    topic: topic?.trim() || prompt?.trim() || 'General LAT Essay',
+  };
+}
+
 /**
  * Grade essay text according to rubric
  * @param {string} essayText
@@ -24,10 +47,8 @@ const RUBRIC = {
  */
 function gradeEssay(essayText, topic = 'General LAT Essay') {
   try {
-    // Basic validation
-    if (!essayText || typeof essayText !== 'string') {
-      throw new Error('Essay text must be a non-empty string');
-    }
+    // The same input contract applies to callers outside the HTTP controller.
+    ({ essayText, topic } = normalizeEssayInput(essayText, topic));
 
     const length = essayText.length;
     const words = essayText.trim().split(/\s+/).filter(Boolean);
@@ -176,4 +197,4 @@ WRITING TIPS:
   }
 }
 
-module.exports = { gradeEssay };
+module.exports = { gradeEssay, normalizeEssayInput };

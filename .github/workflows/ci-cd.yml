@@ -7,6 +7,24 @@ on:
     branches: [main, develop]
 
 jobs:
+  # Isolated regression suite: no Prisma database or paid AI access needed.
+  essay-input-test:
+    name: Essay Input Validation
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20.x
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci --ignore-scripts
+        working-directory: ./server
+      - run: npx jest --runInBand --coverage=false __tests__/essay-input.test.js
+        working-directory: ./server
+
   # ==========================================
   # Backend Tests
   # ==========================================
