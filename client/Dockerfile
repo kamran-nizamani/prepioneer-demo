@@ -18,6 +18,9 @@ RUN npm ci
 # Copy source code
 COPY . .
 
+# Public build-time API address (not a secret).
+ARG VITE_API_BASE_URL=/api
+
 # Build the React app for production
 # This creates optimized static files in /app/dist
 RUN npm run build

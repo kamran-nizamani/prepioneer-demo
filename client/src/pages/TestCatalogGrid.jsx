@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../config/api';
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
@@ -12,7 +13,7 @@ const TestCatalogGrid = () => {
     const fetchCatalog = async () => {
       try {
         // Public route, no token required
-        const response = await axios.get('http://localhost:5000/api/public/tests/catalog');
+        const response = await axios.get(`${API_BASE_URL}/public/tests/catalog`);
         setCatalog(response.data.catalog);
         console.log(`Loaded ${response.data.count} exams`);
       } catch (err) {

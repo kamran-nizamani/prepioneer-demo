@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../config/api';
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
@@ -41,7 +42,7 @@ const AICounselor = () => {
 
   const fetchExams = async () => {
     try {
-      const response = await axios.get('http://localhost:5000/api/public/tests/catalog');
+      const response = await axios.get(`${API_BASE_URL}/public/tests/catalog`);
       setExams(response.data.catalog || []);
     } catch (err) {
       console.error('Failed to fetch exams:', err);
@@ -50,7 +51,7 @@ const AICounselor = () => {
 
   const fetchWeaknesses = async () => {
     try {
-      const response = await axios.get('http://localhost:5000/api/counseling/weaknesses', {
+      const response = await axios.get(`${API_BASE_URL}/counseling/weaknesses`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setWeaknesses(response.data.weaknesses);
@@ -83,7 +84,7 @@ const AICounselor = () => {
 
     try {
       const response = await axios.post(
-        'http://localhost:5000/api/counseling/ask',
+        `${API_BASE_URL}/counseling/ask`,
         { 
           question: questionText,
           examId: selectedExam?.id 
@@ -122,8 +123,8 @@ const AICounselor = () => {
     setLoadingPlan(true);
     try {
       const url = selectedExam 
-        ? `http://localhost:5000/api/counseling/plan?examId=${selectedExam.id}`
-        : 'http://localhost:5000/api/counseling/plan';
+        ? `${API_BASE_URL}/counseling/plan?examId=${encodeURIComponent(selectedExam.id)}`
+        : `${API_BASE_URL}/counseling/plan`;
       
       const response = await axios.get(url, {
         headers: { Authorization: `Bearer ${token}` }

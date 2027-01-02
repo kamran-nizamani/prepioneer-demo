@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../config/api';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import axios from 'axios';
@@ -20,7 +21,7 @@ const ResultsScreen = () => {
     try {
       setLoading(true);
       const response = await axios.get(
-        `http://localhost:5000/api/tests/${sessionId}`,
+        `${API_BASE_URL}/tests/${encodeURIComponent(sessionId)}`,
         {
           headers: { Authorization: `Bearer ${token}` }
         }

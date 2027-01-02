@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../config/api';
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
@@ -19,7 +20,7 @@ const AdminDashboard = () => {
   // Fetch platform metrics
   const fetchMetrics = async () => {
     try {
-      const response = await fetch('http://localhost:5000/api/admin/metrics', {
+      const response = await fetch(`${API_BASE_URL}/admin/metrics`, {
         headers: {
           'Authorization': `Bearer ${token}`
         }
@@ -40,7 +41,7 @@ const AdminDashboard = () => {
   // Fetch all users
   const fetchUsers = async () => {
     try {
-      const response = await fetch('http://localhost:5000/api/admin/users', {
+      const response = await fetch(`${API_BASE_URL}/admin/users`, {
         headers: {
           'Authorization': `Bearer ${token}`
         }
@@ -72,7 +73,7 @@ const AdminDashboard = () => {
   // Handle user role update
   const handleRoleChange = async (userId, newRole) => {
     try {
-      const response = await fetch(`http://localhost:5000/api/admin/users/${userId}/role`, {
+      const response = await fetch(`${API_BASE_URL}/admin/users/${encodeURIComponent(userId)}/role`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',

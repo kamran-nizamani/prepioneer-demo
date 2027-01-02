@@ -17,8 +17,20 @@ global token invalidation. The API exposes the stored WhatsApp number as
 `phoneNumber`. The preferences screen shows unknown/loading/error states rather
 than assuming the account is unsubscribed, and retry only reloads the profile.
 
-The production API origin and the existing WhatsApp opt-in/opt-out controller
-identity and field mismatches remain separate integration gaps. The profile tests
+The frontend now uses one build-time API base for all requests. Set the public
+`VITE_API_BASE_URL` to an HTTPS API URL ending in `/api` (for example, the
+reserved fixture `https://api.example.test/api`) when building the client for
+a separately hosted backend. No tokens, keys, passwords or other secrets belong
+in a Vite variable. The default is `http://localhost:5000/api` only during
+development, and `/api` in a production build. The latter requires a same-origin
+reverse proxy; the standalone nginx container returns 503 for unproxied API
+requests. The Docker build accepts `--build-arg VITE_API_BASE_URL=...`; its
+workflow reads the public repository variable of the same name. Configure the
+backend's `CLIENT_URL` for the actual client origin when deploying cross-origin.
+No live URL or pipeline secret was configured. This branch has not been deployed.
+
+The existing WhatsApp opt-in/opt-out controller identity and field mismatches
+remain separate integration gaps. The profile tests
 use a disposable SQLite database and synthetic users; the UI tests use mocked
 HTTP. No real messages, provider calls or deployment are involved.
 

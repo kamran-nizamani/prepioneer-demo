@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../config/api';
 import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -97,7 +98,7 @@ const TestScreen = () => {
 
       // Submit to backend
       const response = await axios.post(
-        `http://localhost:5000/api/tests/${sessionId}/submit`,
+        `${API_BASE_URL}/tests/${encodeURIComponent(sessionId)}/submit`,
         { answers: formattedAnswers },
         {
           headers: {
@@ -107,7 +108,7 @@ const TestScreen = () => {
       );
 
       // Navigate to results page
-      navigate(`/test/results/${sessionId}`, {
+      navigate(`/test/results/${encodeURIComponent(sessionId)}`, {
         state: {
           results: response.data,
           testName,
