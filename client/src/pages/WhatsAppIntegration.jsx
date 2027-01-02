@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../config/api';
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
@@ -22,7 +23,7 @@ const WhatsAppIntegration = () => {
 
   const checkServiceStatus = async () => {
     try {
-      const response = await axios.get('http://localhost:5000/api/whatsapp/status');
+      const response = await axios.get(`${API_BASE_URL}/whatsapp/status`);
       setServiceStatus(response.data);
     } catch (error) {
       console.error('Error checking service status:', error);
@@ -32,7 +33,7 @@ const WhatsAppIntegration = () => {
   const checkUserOptInStatus = async () => {
     setPreferenceStatus('loading');
     try {
-      const userResponse = await axios.get('http://localhost:5000/api/auth/me', {
+      const userResponse = await axios.get(`${API_BASE_URL}/auth/me`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       const profile = userResponse.data?.user;
@@ -60,7 +61,7 @@ const WhatsAppIntegration = () => {
 
     try {
       const response = await axios.post(
-        'http://localhost:5000/api/whatsapp/test',
+        `${API_BASE_URL}/whatsapp/test`,
         { phoneNumber },
         { headers: { Authorization: `Bearer ${token}` } }
       );
@@ -91,7 +92,7 @@ const WhatsAppIntegration = () => {
 
     try {
       const response = await axios.post(
-        'http://localhost:5000/api/whatsapp/opt-in',
+        `${API_BASE_URL}/whatsapp/opt-in`,
         { phoneNumber },
         { headers: { Authorization: `Bearer ${token}` } }
       );
@@ -116,7 +117,7 @@ const WhatsAppIntegration = () => {
 
     try {
       await axios.post(
-        'http://localhost:5000/api/whatsapp/opt-out',
+        `${API_BASE_URL}/whatsapp/opt-out`,
         {},
         { headers: { Authorization: `Bearer ${token}` } }
       );
@@ -141,7 +142,7 @@ const WhatsAppIntegration = () => {
 
     try {
       const response = await axios.post(
-        'http://localhost:5000/api/whatsapp/send-message',
+        `${API_BASE_URL}/whatsapp/send-message`,
         { phoneNumber, message: customMessage },
         { headers: { Authorization: `Bearer ${token}` } }
       );
