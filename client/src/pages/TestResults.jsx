@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../config/api';
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -23,7 +24,7 @@ const TestResults = () => {
   const fetchResults = async () => {
     try {
       const response = await axios.get(
-        `http://localhost:5000/api/tests/${sessionId}`,
+        `${API_BASE_URL}/tests/${encodeURIComponent(sessionId)}`,
         {
           headers: {
             Authorization: `Bearer ${token}`
