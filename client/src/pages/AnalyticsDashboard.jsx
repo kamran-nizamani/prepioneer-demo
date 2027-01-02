@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../config/api';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
@@ -45,7 +46,7 @@ const AnalyticsDashboard = () => {
     try {
       setLoading(true);
       const response = await axios.get(
-        'http://localhost:5000/api/tests/history',
+        `${API_BASE_URL}/tests/history`,
         {
           headers: { Authorization: `Bearer ${token}` }
         }
