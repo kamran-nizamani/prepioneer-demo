@@ -7,13 +7,28 @@ const prisma = require('../db');
  */
 const signup = async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const { name, email, password } = req.body ?? {};
 
     // Input validation
-    if (!name || !email || !password) {
+    if (typeof name !== 'string' || !name.trim() ||
+        typeof email !== 'string' || !email || typeof password !== 'string' || !password) {
       return res.status(400).json({ 
         error: 'Bad Request', 
         message: 'Name, email, and password are required' 
+      });
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({
+        error: 'Bad Request',
+        message: 'Valid email format is required'
+      });
+    }
+    // bcrypt ignores bytes beyond 72; do not register an ambiguous password.
+    if (password.length < 6 || Buffer.byteLength(password, 'utf8') > 72) {
+      return res.status(400).json({
+        error: 'Bad Request',
+        message: 'Password must be at least 6 characters and at most 72 UTF-8 bytes'
       });
     }
 
@@ -54,6 +69,13 @@ const signup = async (req, res) => {
       user: newUser
     });
   } catch (error) {
+    // The uniqueness constraint handles simultaneous signup requests.
+    if (error.code === 'P2002') {
+      return res.status(409).json({
+        error: 'Conflict',
+        message: 'User with this email already exists'
+      });
+    }
     console.error('Signup error:', error);
     return res.status(500).json({ 
       error: 'Internal Server Error', 
@@ -67,10 +89,10 @@ const signup = async (req, res) => {
  */
 const login = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body ?? {};
 
     // Input validation
-    if (!email || !password) {
+    if (typeof email !== 'string' || !email || typeof password !== 'string' || !password) {
       return res.status(400).json({ 
         error: 'Bad Request', 
         message: 'Email and password are required' 
