@@ -75,8 +75,7 @@ connectDB().then(() => {
     console.log(`🚀 Server running on port ${PORT}`);
     console.log(`📡 Accepting requests from ${process.env.CLIENT_URL}`);
     
-    // Start the daily quiz scheduler
-    console.log('\n🕐 Starting daily quiz scheduler...');
+    // Report the scheduler's paused state; no daily delivery job is registered.
     scheduler.startScheduler();
   });
 });

@@ -1,5 +1,17 @@
 # 📱 WhatsApp Messaging Service Documentation
 
+> **Current prototype safety boundary:** WhatsApp delivery is paused, including
+> scheduled quizzes, custom reminders, test-completion notifications, direct
+> and batch sends. Existing opt-in records do not establish phone-number
+> ownership. Provider credentials do not enable delivery. Signed-in users can
+> still withdraw their preferences. The setup and delivery examples below
+> describe the historical integration, not currently available functionality.
+> Reinstating delivery requires a reviewed recipient-ownership and consent
+> design (including withdrawal, queued/in-flight delivery and operator
+> authorization) plus isolated verification. These changes do not cancel
+> anything already sent by an older deployment.
+
+
 ## Overview
 Complete WhatsApp messaging integration using Twilio API for automated daily quizzes, reminders, and notifications.
 
