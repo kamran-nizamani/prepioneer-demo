@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../config/api';
 import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -65,7 +66,7 @@ const TestSetup = () => {
     try {
       // Call backend to start test
       const response = await axios.post(
-        'http://localhost:5000/api/tests/start',
+        `${API_BASE_URL}/tests/start`,
         {
           topic: formData.topic,
           difficulty: formData.difficulty,
