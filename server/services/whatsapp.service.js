@@ -1,133 +1,34 @@
 /**
- * WhatsApp Messaging Service using Twilio
- * 
- * This service handles all WhatsApp message sending via Twilio API.
- * Supports daily quizzes, reminders, and notifications.
+ * WhatsApp delivery is paused: legacy opt-ins do not prove that a number
+ * belongs to the requesting account. Keep this boundary closed independently
+ * of HTTP routes, cron, environment credentials and all callers.
  */
-
-const twilio = require('twilio');
-
-// Initialize Twilio client
-let twilioClient = null;
-
-/**
- * Initialize Twilio client with credentials from environment
- */
-function initializeTwilioClient() {
-  const accountSid = process.env.TWILIO_ACCOUNT_SID;
-  const authToken = process.env.TWILIO_AUTH_TOKEN;
-  const whatsappNumber = process.env.TWILIO_WHATSAPP_NUMBER;
-
-  if (!accountSid || !authToken || !whatsappNumber) {
-    console.warn('⚠️  Twilio credentials not configured. WhatsApp messaging disabled.');
-    console.warn('   Set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_WHATSAPP_NUMBER in .env');
-    return null;
-  }
-
-  try {
-    twilioClient = twilio(accountSid, authToken);
-    console.log('✅ Twilio client initialized successfully');
-    console.log(`📱 WhatsApp sender number: ${whatsappNumber}`);
-    return twilioClient;
-  } catch (error) {
-    console.error('❌ Failed to initialize Twilio client:', error.message);
-    return null;
-  }
-}
-
-/**
- * Send a WhatsApp message to a user
- * 
- * @param {string} to - Recipient's phone number in E.164 format (e.g., "+14155551234")
- * @param {string} body - Message content
- * @returns {Promise<Object>} Twilio message response or null if failed
- */
-async function sendWhatsAppMessage(to, body) {
-  // Ensure client is initialized
-  if (!twilioClient) {
-    twilioClient = initializeTwilioClient();
-  }
-
-  if (!twilioClient) {
-    console.error('❌ Cannot send message: Twilio client not initialized');
-    return null;
-  }
-
-  const fromNumber = process.env.TWILIO_WHATSAPP_NUMBER;
-
-  try {
-    // Format numbers for WhatsApp (must include "whatsapp:" prefix)
-    const formattedTo = to.startsWith('whatsapp:') ? to : `whatsapp:${to}`;
-    const formattedFrom = fromNumber.startsWith('whatsapp:') ? fromNumber : `whatsapp:${fromNumber}`;
-
-    console.log(`📤 Sending WhatsApp message to ${to}...`);
-
-    const message = await twilioClient.messages.create({
-      from: formattedFrom,
-      to: formattedTo,
-      body: body
-    });
-
-    console.log(`✅ Message sent successfully! SID: ${message.sid}`);
-    return {
-      success: true,
-      messageSid: message.sid,
-      status: message.status,
-      to: to
-    };
-
-  } catch (error) {
-    console.error(`❌ Failed to send WhatsApp message to ${to}:`, error.message);
-    
-    // Log specific Twilio errors
-    if (error.code) {
-      console.error(`   Twilio Error Code: ${error.code}`);
-    }
-    if (error.moreInfo) {
-      console.error(`   More Info: ${error.moreInfo}`);
-    }
-
-    return {
-      success: false,
-      error: error.message,
-      errorCode: error.code,
-      to: to
-    };
-  }
-}
-
-/**
- * Send a batch of WhatsApp messages to multiple users
- * 
- * @param {Array<{to: string, body: string}>} messages - Array of message objects
- * @returns {Promise<Object>} Summary of sent/failed messages
- */
-async function sendBatchMessages(messages) {
-  console.log(`📬 Sending batch of ${messages.length} WhatsApp messages...`);
-
-  const results = {
-    sent: 0,
-    failed: 0,
-    details: []
+function deliveryUnavailable() {
+  return {
+    success: false,
+    code: 'DELIVERY_PAUSED',
+    error: 'WhatsApp delivery is paused until recipient verification is available.'
   };
+}
 
-  for (const message of messages) {
-    const result = await sendWhatsAppMessage(message.to, message.body);
-    
-    if (result && result.success) {
-      results.sent++;
-    } else {
-      results.failed++;
-    }
-    
-    results.details.push(result);
+// Retain the legacy entry points so existing callers fail closed instead of
+// triggering provider initialization or falsely reporting queued messages.
+function initializeTwilioClient() {
+  return null;
+}
 
-    // Add small delay between messages to avoid rate limits
-    await new Promise(resolve => setTimeout(resolve, 1000));
-  }
+async function sendWhatsAppMessage(_to, _body) {
+  return deliveryUnavailable();
+}
 
-  console.log(`📊 Batch complete: ${results.sent} sent, ${results.failed} failed`);
-  return results;
+async function sendBatchMessages(messages) {
+  const failed = Array.isArray(messages) ? messages.length : 0;
+  return {
+    ...deliveryUnavailable(),
+    sent: 0,
+    failed,
+    details: Array.from({ length: failed }, () => deliveryUnavailable())
+  };
 }
 
 /**
@@ -192,29 +93,12 @@ function formatTestNotification(userName, score, testName) {
   return `${emoji} Hi ${userName}!\n\nYou scored ${score.toFixed(1)}% on "${testName}"\n\n${message}\n\nView detailed results in your PrepPioneer dashboard. 📱`;
 }
 
-/**
- * Test the WhatsApp service by sending a test message
- * 
- * @param {string} testNumber - Phone number to send test message to
- * @returns {Promise<Object>} Result of test message
- */
-async function testWhatsAppService(testNumber) {
-  console.log('🧪 Testing WhatsApp service...');
-  
-  if (!testNumber) {
-    console.error('❌ No test number provided');
-    return null;
-  }
-
-  const testMessage = `🎯 PrepPioneer Test Message\n\nThis is a test message from your PrepPioneer platform. If you receive this, WhatsApp integration is working correctly!\n\n✅ Service is operational.`;
-
-  return await sendWhatsAppMessage(testNumber, testMessage);
+async function testWhatsAppService(_testNumber) {
+  return deliveryUnavailable();
 }
 
-// Initialize client on module load
-initializeTwilioClient();
-
 module.exports = {
+  deliveryUnavailable,
   sendWhatsAppMessage,
   sendBatchMessages,
   formatQuizMessage,
