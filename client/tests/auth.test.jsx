@@ -128,7 +128,7 @@ describe('sign-in route and live session', () => {
       'http://localhost:5000/api/counseling/weaknesses',
       { headers: { Authorization: 'Bearer ' + token } },
     ));
-    axios.get.mockResolvedValue({ data: { user: { whatsappOptIn: false } } });
+    axios.get.mockResolvedValue({ data: { user: { whatsappOptIn: false, phoneNumber: null } } });
     window.history.pushState({}, '', '/whatsapp');
     window.dispatchEvent(new PopStateEvent('popstate'));
     await waitFor(() => expect(axios.get).toHaveBeenCalledWith(
