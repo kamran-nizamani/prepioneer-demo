@@ -1,26 +1,19 @@
 /**
- * WhatsApp Routes
- * API endpoints for WhatsApp messaging functionality
+ * WhatsApp preferences and paused manual delivery endpoints.
+ * Keep the legacy sending implementation disconnected from HTTP routes until
+ * recipient verification, consent and an authorized sending policy exist.
  */
-
 const express = require('express');
 const router = express.Router();
-const whatsappController = require('../controllers/whatsapp.controller');
+const preferences = require('../controllers/whatsapp.preferences.controller');
 const { verifyToken } = require('../middleware/auth.middleware');
 
-// Public routes (no authentication required)
-router.get('/status', whatsappController.getServiceStatus);
+router.get('/status', preferences.getDeliveryStatus);
 
-// Protected routes (authentication required)
-router.post('/test', verifyToken, whatsappController.sendTestMessage);
-router.post('/send-quiz', verifyToken, whatsappController.sendQuizQuestion);
-router.post('/send-reminder', verifyToken, whatsappController.sendReminder);
-router.post('/send-test-notification', verifyToken, whatsappController.sendTestNotification);
-router.post('/send-message', verifyToken, whatsappController.sendCustomMessage);
-router.post('/send-batch', verifyToken, whatsappController.sendBatchMessages);
-
-// User opt-in/opt-out routes
-router.post('/opt-in', verifyToken, whatsappController.optInUser);
-router.post('/opt-out', verifyToken, whatsappController.optOutUser);
+for (const route of ['/test', '/send-quiz', '/send-reminder',
+  '/send-test-notification', '/send-message', '/send-batch', '/opt-in']) {
+  router.post(route, verifyToken, preferences.manualDeliveryUnavailable);
+}
+router.post('/opt-out', verifyToken, preferences.optOutUser);
 
 module.exports = router;

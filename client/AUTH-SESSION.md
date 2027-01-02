@@ -29,8 +29,18 @@ workflow reads the public repository variable of the same name. Configure the
 backend's `CLIENT_URL` for the actual client origin when deploying cross-origin.
 No live URL or pipeline secret was configured. This branch has not been deployed.
 
-The existing WhatsApp opt-in/opt-out controller identity and field mismatches
-remain separate integration gaps. The profile tests
+The legacy WhatsApp sending controller is not mounted on HTTP routes while
+recipient ownership and delivery authorization are unverified. Manual sends
+and new opt-ins return 503, independent of any configured provider. Opt-out uses
+only the signed token subject, keeps the stored number unchanged, is idempotent,
+and does not send a message. The UI confirms withdrawal only after a successful
+response with an explicit false preference; ambiguous responses are rechecked.
+The read-only phone field cannot change recipient ownership.
+
+This is a manual HTTP delivery boundary, not a guarantee that all automated
+delivery is paused. Existing scheduled delivery and provider services are
+unmodified; their handling of legacy opt-ins and in-flight sends needs a
+separate review. No real account, provider, or messaging operation is tested. The profile tests
 use a disposable SQLite database and synthetic users; the UI tests use mocked
 HTTP. No real messages, provider calls or deployment are involved.
 
