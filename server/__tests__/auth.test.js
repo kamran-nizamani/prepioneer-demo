@@ -7,7 +7,7 @@
 const request = require('supertest');
 const express = require('express');
 const authRouter = require('../routes/auth.routes');
-const { verifyToken } = require('../middleware/auth.middleware');
+const { verifyToken, authorizeRole } = require('../middleware/auth.middleware');
 const prisma = require('../db');
 
 // Create a test Express app
@@ -21,6 +21,11 @@ app.get('/api/test/protected', verifyToken, (req, res) => {
     message: 'Access Granted', 
     user: req.user 
   });
+});
+
+// Test authorization without touching real admin routes or provider services.
+app.get('/api/test/admin', verifyToken, authorizeRole(['ADMIN']), (_req, res) => {
+  res.json({ allowed: true });
 });
 
 // Mock data for testing
@@ -66,14 +71,13 @@ describe('POST /api/auth/signup', () => {
       .expect('Content-Type', /json/)
       .expect(201);
 
-    expect(response.body).toHaveProperty('message', 'User registered successfully');
-    expect(response.body).toHaveProperty('userId');
-    expect(response.body).toHaveProperty('email', testUser.email);
-    expect(response.body).toHaveProperty('name', testUser.name);
-    expect(response.body).toHaveProperty('role', 'STUDENT');
+    expect(response.body).toHaveProperty('message', 'User created successfully');
+    expect(response.body.user).toMatchObject({
+      id: expect.any(Number), email: testUser.email, name: testUser.name, role: 'STUDENT'
+    });
 
     // Store for cleanup and further tests
-    createdUserId = response.body.userId;
+    createdUserId = response.body.user.id;
   });
 
   test('should reject signup with existing email (409 Conflict)', async () => {
@@ -221,7 +225,8 @@ describe('JWT Token Verification (verifyToken middleware)', () => {
     expect(response.body).toHaveProperty('message', 'Access Granted');
     expect(response.body).toHaveProperty('user');
     expect(response.body.user).toHaveProperty('userId', createdUserId);
-    expect(response.body.user).toHaveProperty('email', testUser.email);
+    expect(response.body.user).toHaveProperty('role', 'STUDENT');
+    expect(response.body.user).not.toHaveProperty('email');
   });
 
   test('should reject request without token (401 Unauthorized)', async () => {
@@ -278,6 +283,66 @@ describe('JWT Token Verification (verifyToken middleware)', () => {
   });
 });
 
+describe('Fail-closed authentication boundary', () => {
+  test.each([undefined, 'Basic something', 'Bearer', 'Bearer ', 'Bearer demo-token'])(
+    'does not grant admin access without a valid bearer token: %s', async (header) => {
+      let call = request(app).get('/api/test/admin');
+      if (header !== undefined) call = call.set('Authorization', header);
+      const result = await call;
+      expect([401, 403]).toContain(result.status);
+      expect(result.body.allowed).not.toBe(true);
+    }
+  );
+
+  test('valid student token cannot access an admin endpoint', async () => {
+    await request(app).get('/api/test/admin').set('Authorization', `Bearer ${authToken}`).expect(403);
+  });
+
+  test('rejects signed tokens with missing or invalid claims', async () => {
+    const jwt = require('jsonwebtoken');
+    for (const claims of [{ role: 'ADMIN' }, { userId: 0, role: 'ADMIN' },
+      { userId: '1', role: 'ADMIN' }, { userId: 1, role: 'UNKNOWN' }]) {
+      const token = jwt.sign(claims, process.env.JWT_SECRET, { expiresIn: '1m' });
+      await request(app).get('/api/test/protected').set('Authorization', `Bearer ${token}`).expect(403);
+    }
+    const noExpiry = jwt.sign({ userId: 1, role: 'ADMIN' }, process.env.JWT_SECRET);
+    await request(app).get('/api/test/protected').set('Authorization', `Bearer ${noExpiry}`).expect(403);
+    const wrongAlgorithm = jwt.sign({ userId: 1, role: 'ADMIN' }, process.env.JWT_SECRET,
+      { algorithm: 'HS384', expiresIn: '1m' });
+    await request(app).get('/api/test/protected').set('Authorization', `Bearer ${wrongAlgorithm}`).expect(403);
+    await request(app).get('/api/test/protected').set('Authorization', `bearer ${authToken}`).expect(200);
+  });
+
+  test('rejects non-string inputs without a server error', async () => {
+    const badSignup = [
+      { name: {}, email: 'bad-name@example.com', password: 'TestPassword123' },
+      { name: ' ', email: 'blank-name@example.com', password: 'TestPassword123' },
+      { name: 'Test', email: [], password: 'TestPassword123' },
+      { name: 'Test', email: 'bad-password@example.com', password: {} },
+      { name: 'Test', email: 'long-password@example.com', password: 'é'.repeat(40) },
+    ];
+    for (const data of badSignup) {
+      await request(app).post('/api/auth/signup').send(data).expect(400);
+    }
+    await request(app).post('/api/auth/login').send({ email: {}, password: 'TestPassword123' }).expect(400);
+    await request(app).post('/api/auth/login').send({ email: testUser.email, password: [] }).expect(400);
+  });
+
+  test('duplicate concurrent signup returns one success and one conflict', async () => {
+    const email = `race-test-${Date.now()}@example.com`;
+    const payload = { name: 'Race Test', email, password: 'TestPassword123' };
+    try {
+      const result = await Promise.all([
+        request(app).post('/api/auth/signup').send(payload),
+        request(app).post('/api/auth/signup').send(payload)
+      ]);
+      expect(result.map(r => r.status).sort()).toEqual([201, 409]);
+    } finally {
+      await prisma.user.deleteMany({ where: { email } });
+    }
+  });
+});
+
 // ====================
 // SECURITY TESTS
 // ====================
@@ -320,10 +385,10 @@ describe('Security and Data Protection', () => {
       where: { id: createdUserId }
     });
 
-    expect(user.passwordHash).toBeDefined();
-    expect(user.passwordHash).not.toBe(testUser.password);
-    expect(user.passwordHash.length).toBeGreaterThan(20); // Bcrypt hashes are long
-    expect(user.passwordHash).toMatch(/^\$2[aby]\$/); // Bcrypt hash pattern
+    expect(user.password).toBeDefined();
+    expect(user.password).not.toBe(testUser.password);
+    expect(user.password.length).toBeGreaterThan(20);
+    expect(user.password).toMatch(/^\$2[aby]\$/);
   });
 });
 
@@ -347,7 +412,7 @@ describe('Full Authentication Flow', () => {
       })
       .expect(201);
 
-    userId = signupRes.body.userId;
+    userId = signupRes.body.user.id;
     expect(userId).toBeDefined();
 
     // Step 2: Login
@@ -369,7 +434,7 @@ describe('Full Authentication Flow', () => {
       .expect(200);
 
     expect(protectedRes.body.user.userId).toBe(userId);
-    expect(protectedRes.body.user.email).toBe(uniqueEmail);
+    expect(protectedRes.body.user.role).toBe('STUDENT');
 
     // Cleanup
     await prisma.user.delete({ where: { id: userId } });

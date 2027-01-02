@@ -1,5 +1,33 @@
 # 🔐 Authentication API Testing Guide
 
+## Backend trust boundary
+
+Protected backend endpoints require a real signed, expiring HS256 JWT carrying an
+integer user ID and a supported role. Missing or malformed bearer headers return
+401; invalid, expired or invalid-claim tokens return 403. The former demo behavior
+that injected an admin identity is not supported. The static/demo frontend's
+placeholder token is not a backend credential. Keep deployment disabled until
+the frontend uses a genuine login and other authorization/provider boundaries
+have been reviewed. This change does not provide token revocation or real-time
+role refresh.
+
+Use a disposable SQLite file with synthetic test credentials for regression tests,
+never an existing user database or production signing secret:
+
+```sh
+cd server
+export DATABASE_URL="file:/tmp/preppioneer-auth-test-$(date +%s).db"
+export JWT_SECRET="synthetic-local-test-only"
+export NODE_ENV=test
+npm ci
+npx prisma generate
+npx prisma migrate deploy
+npx jest --runInBand --coverage=false __tests__/auth.test.js
+```
+
+The protected and admin endpoints in the Jest harness are synthetic routes; no
+WhatsApp, AI provider or production data are contacted.
+
 ## 📍 Base URL
 ```
 http://localhost:5000/api
@@ -34,7 +62,7 @@ http://localhost:5000/api
 ```
 
 **Error Responses:**
-- `400` - Missing required fields
+- `400` - Missing or invalid fields, including email format and signup password length (at least six characters, at most 72 UTF-8 bytes)
 - `409` - User already exists
 
 ---
@@ -71,7 +99,7 @@ http://localhost:5000/api
 ---
 
 ### 3. **Protected Route Test** (Token Verification)
-**Endpoint:** `GET /api/test/protected`
+**Endpoint:** `GET /api/test/protected` (Jest harness only, not a live server route)
 
 **Headers:**
 ```
@@ -113,7 +141,7 @@ curl -X POST http://localhost:5000/api/auth/login \
 
 ### Protected Route
 ```bash
-curl -X GET http://localhost:5000/api/test/protected \
+curl -X GET http://localhost:5000/api/test/history \
   -H "Authorization: Bearer YOUR_JWT_TOKEN_HERE"
 ```
 
@@ -141,7 +169,6 @@ $body = @{
 
 $response = Invoke-RestMethod -Uri "http://localhost:5000/api/auth/login" -Method Post -Body $body -ContentType "application/json"
 $token = $response.token
-Write-Host "Token: $token"
 ```
 
 ### Protected Route
@@ -150,7 +177,7 @@ $headers = @{
     Authorization = "Bearer $token"
 }
 
-Invoke-RestMethod -Uri "http://localhost:5000/api/test/protected" -Method Get -Headers $headers
+Invoke-RestMethod -Uri "http://localhost:5000/api/test/history" -Method Get -Headers $headers
 ```
 
 ---
@@ -160,7 +187,6 @@ Based on the Prisma schema, the following roles are available:
 - `STUDENT` (default)
 - `INSTRUCTOR`
 - `ADMIN`
-- `INSTITUTIONAL_PARTNER`
 
 ---
 

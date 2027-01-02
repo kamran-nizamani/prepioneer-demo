@@ -5,25 +5,27 @@ const jwt = require('jsonwebtoken');
  */
 const verifyToken = (req, res, next) => {
   try {
-    // Extract token from Authorization header
+    // Require an actual bearer credential in every environment. The
+    // static demo must never manufacture a privileged backend identity.
     const authHeader = req.headers.authorization;
-    
-    // BYPASS AUTHENTICATION FOR DEMO/DEV PURPOSES
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      // Inject a default admin user
-      req.user = {
-        userId: 1, // Assuming ID 1 exists or is safe to use
-        role: 'ADMIN',
-        email: 'admin@preppioneer.com'
-      };
-      return next();
+    const match = typeof authHeader === 'string' && authHeader.match(/^Bearer +([^\s]+)$/i);
+    if (!match) {
+      return res.status(401).json({
+        error: 'Unauthorized',
+        message: 'Bearer token required'
+      });
     }
 
-    // Get the token (remove 'Bearer ' prefix)
-    const token = authHeader.substring(7);
-
-    // Verify token
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(match[1], process.env.JWT_SECRET, { algorithms: ['HS256'] });
+    if (!decoded || typeof decoded !== 'object' ||
+        !Number.isSafeInteger(decoded.userId) || decoded.userId <= 0 ||
+        !['STUDENT', 'INSTRUCTOR', 'ADMIN'].includes(decoded.role) ||
+        !Number.isFinite(decoded.exp)) {
+      return res.status(403).json({
+        error: 'Forbidden',
+        message: 'Invalid token claims'
+      });
+    }
 
     // Attach user info to request object
     req.user = {
