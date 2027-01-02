@@ -11,8 +11,6 @@ const WhatsAppIntegration = () => {
   const [loading, setLoading] = useState(false);
   const [serviceStatus, setServiceStatus] = useState(null);
   const [phoneNumber, setPhoneNumber] = useState('');
-  const [testResult, setTestResult] = useState(null);
-  const [customMessage, setCustomMessage] = useState('');
   const [userOptedIn, setUserOptedIn] = useState(false);
   const [preferenceStatus, setPreferenceStatus] = useState('loading');
 
@@ -26,7 +24,7 @@ const WhatsAppIntegration = () => {
       const response = await axios.get(`${API_BASE_URL}/whatsapp/status`);
       setServiceStatus(response.data);
     } catch (error) {
-      console.error('Error checking service status:', error);
+      setServiceStatus({ message: 'Unable to load manual delivery status.' });
     }
   };
 
@@ -50,108 +48,26 @@ const WhatsAppIntegration = () => {
     }
   };
 
-  const handleSendTestMessage = async () => {
-    if (!phoneNumber) {
-      alert('Please enter a phone number');
-      return;
-    }
-
-    setLoading(true);
-    setTestResult(null);
-
-    try {
-      const response = await axios.post(
-        `${API_BASE_URL}/whatsapp/test`,
-        { phoneNumber },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-
-      setTestResult({
-        success: true,
-        message: response.data.message
-      });
-    } catch (error) {
-      console.error('Error sending test message:', error);
-      setTestResult({
-        success: false,
-        message: error.response?.data?.message || 'Failed to send test message'
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleOptIn = async () => {
-    if (preferenceStatus !== 'ready' || loading) return;
-    if (!phoneNumber) {
-      alert('Please enter your phone number');
-      return;
-    }
-
-    setLoading(true);
-
-    try {
-      const response = await axios.post(
-        `${API_BASE_URL}/whatsapp/opt-in`,
-        { phoneNumber },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-
-      setUserOptedIn(true);
-      alert('✅ Successfully opted in to WhatsApp notifications!');
-    } catch (error) {
-      console.error('Error opting in:', error);
-      alert('Failed to opt in: ' + (error.response?.data?.message || 'Unknown error'));
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleOptOut = async () => {
-    if (preferenceStatus !== 'ready' || loading) return;
-    if (!confirm('Are you sure you want to stop receiving WhatsApp notifications?')) {
-      return;
-    }
+    if (preferenceStatus !== 'ready' || loading || !userOptedIn) return;
+    if (!confirm('Are you sure you want to stop receiving WhatsApp notifications?')) return;
 
     setLoading(true);
-
     try {
-      await axios.post(
+      const response = await axios.post(
         `${API_BASE_URL}/whatsapp/opt-out`,
         {},
         { headers: { Authorization: `Bearer ${token}` } }
       );
-
+      if (response.data?.success !== true || response.data?.data?.whatsappOptIn !== false) {
+        setPreferenceStatus('error');
+        return;
+      }
       setUserOptedIn(false);
-      alert('✅ Successfully opted out of WhatsApp notifications');
-    } catch (error) {
-      console.error('Error opting out:', error);
-      alert('Failed to opt out: ' + (error.response?.data?.message || 'Unknown error'));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleSendCustomMessage = async () => {
-    if (!phoneNumber || !customMessage) {
-      alert('Please enter both phone number and message');
-      return;
-    }
-
-    setLoading(true);
-
-    try {
-      const response = await axios.post(
-        `${API_BASE_URL}/whatsapp/send-message`,
-        { phoneNumber, message: customMessage },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-
-      alert('✅ Message sent successfully!');
-      setCustomMessage('');
-    } catch (error) {
-      console.error('Error sending message:', error);
-      alert('Failed to send message: ' + (error.response?.data?.message || 'Unknown error'));
+    } catch {
+      // A failed reply does not prove whether the server committed the update.
+      // Reload the actual preference rather than claim a successful withdrawal.
+      setPreferenceStatus('error');
     } finally {
       setLoading(false);
     }
@@ -215,16 +131,7 @@ const WhatsAppIntegration = () => {
               Service Status
             </h2>
             {serviceStatus ? (
-              <div className={`p-6 rounded-xl ${serviceStatus.configured ? 'bg-green-50 border-2 border-green-200' : 'bg-red-50 border-2 border-red-200'}`}>
-                <p className={`text-lg font-bold ${serviceStatus.configured ? 'text-green-800' : 'text-red-800'}`}>
-                  {serviceStatus.message}
-                </p>
-                {serviceStatus.configured && (
-                  <p className="text-sm text-green-700 mt-2">
-                    📱 WhatsApp Number: {serviceStatus.whatsappNumber}
-                  </p>
-                )}
-              </div>
+              <p className="p-6 rounded-xl bg-gray-50 text-gray-700">{serviceStatus.message}</p>
             ) : (
               <p className="text-gray-600">Checking service status...</p>
             )}
@@ -247,7 +154,7 @@ const WhatsAppIntegration = () => {
                   type="tel"
                   value={phoneNumber}
                   disabled={preferenceStatus !== 'ready' || loading}
-                  onChange={(e) => setPhoneNumber(e.target.value)}
+                  readOnly
                   placeholder="+14155551234"
                   className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-all"
                 />
@@ -271,15 +178,7 @@ const WhatsAppIntegration = () => {
                   >
                     {loading ? 'Processing...' : '🔕 Opt Out'}
                   </button>
-                ) : (
-                  <button
-                    onClick={handleOptIn}
-                    disabled={loading}
-                    className="px-6 py-3 bg-gradient-to-r from-green-500 to-teal-600 text-white rounded-xl hover:from-green-600 hover:to-teal-700 disabled:opacity-50 font-bold transition-all shadow-lg"
-                  >
-                    {loading ? 'Processing...' : '🔔 Opt In to Notifications'}
-                  </button>
-                )}
+                ) : null}
                 <span className={`px-4 py-2 rounded-full text-sm font-bold ${userOptedIn ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}`}>
                   {userOptedIn ? '✅ Subscribed' : '❌ Not Subscribed'}
                 </span>
@@ -287,60 +186,12 @@ const WhatsAppIntegration = () => {
             </div>
           </div>
 
-          {/* Test Message Card */}
-          <div className="bg-white/95 backdrop-blur-sm rounded-2xl shadow-2xl p-8 mb-8">
-            <h2 className="text-2xl font-bold text-gray-800 mb-6 flex items-center">
-              <svg className="w-6 h-6 mr-3 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              Test Integration
-            </h2>
-            <p className="text-gray-600 mb-4">
-              Send a test message to verify your WhatsApp integration is working correctly.
-            </p>
-            <button
-              onClick={handleSendTestMessage}
-              disabled={loading || !serviceStatus?.configured}
-              className="px-6 py-3 bg-gradient-to-r from-purple-500 to-indigo-600 text-white rounded-xl hover:from-purple-600 hover:to-indigo-700 disabled:opacity-50 font-bold transition-all shadow-lg"
-            >
-              {loading ? 'Sending...' : '🧪 Send Test Message'}
-            </button>
-            {testResult && (
-              <div className={`mt-4 p-4 rounded-xl ${testResult.success ? 'bg-green-50 border-2 border-green-200' : 'bg-red-50 border-2 border-red-200'}`}>
-                <p className={`font-bold ${testResult.success ? 'text-green-800' : 'text-red-800'}`}>
-                  {testResult.message}
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* Custom Message Card */}
           <div className="bg-white/95 backdrop-blur-sm rounded-2xl shadow-2xl p-8">
-            <h2 className="text-2xl font-bold text-gray-800 mb-6 flex items-center">
-              <svg className="w-6 h-6 mr-3 text-teal-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
-              </svg>
-              Send Custom Message
-            </h2>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-bold text-gray-700 mb-2">Message</label>
-                <textarea
-                  value={customMessage}
-                  onChange={(e) => setCustomMessage(e.target.value)}
-                  placeholder="Enter your message here..."
-                  rows="4"
-                  className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-all"
-                />
-              </div>
-              <button
-                onClick={handleSendCustomMessage}
-                disabled={loading || !serviceStatus?.configured}
-                className="px-6 py-3 bg-gradient-to-r from-teal-500 to-cyan-600 text-white rounded-xl hover:from-teal-600 hover:to-cyan-700 disabled:opacity-50 font-bold transition-all shadow-lg"
-              >
-                {loading ? 'Sending...' : '📤 Send Message'}
-              </button>
-            </div>
+            <h2 className="text-2xl font-bold text-gray-800 mb-4">Recipient verification</h2>
+            <p className="text-gray-700">
+              New opt-ins and manual delivery are paused until recipient verification is available.
+              You can still withdraw existing notification consent above.
+            </p>
           </div>
         </div>
       </div>
