@@ -1,6 +1,7 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
+import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import TestCatalogGrid from './pages/TestCatalogGrid';
 import ExamDetailPage from './pages/ExamDetailPage';
@@ -23,6 +24,8 @@ function App() {
           {/* Redirect root to dashboard */}
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           
+          <Route path="/login" element={<Login />} />
+
           {/* Protected Routes - All authenticated users */}
           <Route element={<ProtectedRoute />}>
             <Route path="/dashboard" element={<Dashboard />} />

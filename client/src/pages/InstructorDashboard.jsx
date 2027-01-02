@@ -8,7 +8,7 @@ import { useNavigate } from 'react-router-dom';
  * Restricted to INSTRUCTOR and ADMIN roles
  */
 const InstructorDashboard = () => {
-  const { user, logout } = useAuth();
+  const { user, logout, token } = useAuth();
   const navigate = useNavigate();
   const [metrics, setMetrics] = useState(null);
   const [performance, setPerformance] = useState([]);
@@ -31,7 +31,6 @@ const InstructorDashboard = () => {
   // Fetch platform metrics
   const fetchMetrics = async () => {
     try {
-      const token = localStorage.getItem('token');
       const response = await fetch('http://localhost:5000/api/admin/metrics', {
         headers: {
           'Authorization': `Bearer ${token}`
@@ -53,7 +52,6 @@ const InstructorDashboard = () => {
   // Fetch student performance data
   const fetchPerformance = async () => {
     try {
-      const token = localStorage.getItem('token');
       const response = await fetch('http://localhost:5000/api/admin/performance', {
         headers: {
           'Authorization': `Bearer ${token}`
@@ -124,7 +122,6 @@ const InstructorDashboard = () => {
     }
 
     try {
-      const token = localStorage.getItem('token');
       const response = await fetch('http://localhost:5000/api/admin/content/create', {
         method: 'POST',
         headers: {

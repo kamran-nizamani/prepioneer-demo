@@ -8,7 +8,7 @@ import { useNavigate } from 'react-router-dom';
  * Restricted to ADMIN role only
  */
 const AdminDashboard = () => {
-  const { user, logout } = useAuth();
+  const { user, logout, token } = useAuth();
   const navigate = useNavigate();
   const [metrics, setMetrics] = useState(null);
   const [users, setUsers] = useState([]);
@@ -19,7 +19,6 @@ const AdminDashboard = () => {
   // Fetch platform metrics
   const fetchMetrics = async () => {
     try {
-      const token = localStorage.getItem('token');
       const response = await fetch('http://localhost:5000/api/admin/metrics', {
         headers: {
           'Authorization': `Bearer ${token}`
@@ -41,7 +40,6 @@ const AdminDashboard = () => {
   // Fetch all users
   const fetchUsers = async () => {
     try {
-      const token = localStorage.getItem('token');
       const response = await fetch('http://localhost:5000/api/admin/users', {
         headers: {
           'Authorization': `Bearer ${token}`
@@ -74,7 +72,6 @@ const AdminDashboard = () => {
   // Handle user role update
   const handleRoleChange = async (userId, newRole) => {
     try {
-      const token = localStorage.getItem('token');
       const response = await fetch(`http://localhost:5000/api/admin/users/${userId}/role`, {
         method: 'PATCH',
         headers: {
