@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../config/api';
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -16,11 +17,11 @@ const ExamDetailPage = () => {
     const fetchExamContent = async () => {
       try {
         // Fetch markdown content
-        const contentResponse = await axios.get(`http://localhost:5000/api/public/exam-content/${acronym}`);
+        const contentResponse = await axios.get(`${API_BASE_URL}/public/exam-content/${encodeURIComponent(acronym)}`);
         setContent(contentResponse.data.content);
 
         // Fetch exam info from catalog
-        const catalogResponse = await axios.get('http://localhost:5000/api/public/tests/catalog');
+        const catalogResponse = await axios.get(`${API_BASE_URL}/public/tests/catalog`);
         const exam = catalogResponse.data.catalog.find(e => e.acronym === acronym);
         setExamInfo(exam);
 
