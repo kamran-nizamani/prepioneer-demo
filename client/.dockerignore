@@ -2,7 +2,6 @@
 node_modules/
 npm-debug.log
 yarn-error.log
-package-lock.json
 
 # Testing
 coverage/
@@ -12,9 +11,7 @@ __tests__/
 
 # Development files
 .env
-.env.local
-.env.development
-.env.test
+.env.*
 
 # Git
 .git/
