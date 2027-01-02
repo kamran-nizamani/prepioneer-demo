@@ -13,6 +13,7 @@ const WhatsAppIntegration = () => {
   const [testResult, setTestResult] = useState(null);
   const [customMessage, setCustomMessage] = useState('');
   const [userOptedIn, setUserOptedIn] = useState(false);
+  const [preferenceStatus, setPreferenceStatus] = useState('loading');
 
   useEffect(() => {
     checkServiceStatus();
@@ -29,16 +30,22 @@ const WhatsAppIntegration = () => {
   };
 
   const checkUserOptInStatus = async () => {
+    setPreferenceStatus('loading');
     try {
       const userResponse = await axios.get('http://localhost:5000/api/auth/me', {
         headers: { Authorization: `Bearer ${token}` }
       });
-      setUserOptedIn(userResponse.data.user.whatsappOptIn || false);
-      if (userResponse.data.user.phoneNumber) {
-        setPhoneNumber(userResponse.data.user.phoneNumber);
+      const profile = userResponse.data?.user;
+      if (!profile || typeof profile.whatsappOptIn !== 'boolean' ||
+          !(profile.phoneNumber === null || typeof profile.phoneNumber === 'string')) {
+        setPreferenceStatus('error');
+        return;
       }
-    } catch (error) {
-      console.error('Error checking user status:', error);
+      setUserOptedIn(profile.whatsappOptIn);
+      setPhoneNumber(profile.phoneNumber ?? '');
+      setPreferenceStatus('ready');
+    } catch {
+      setPreferenceStatus('error');
     }
   };
 
@@ -74,6 +81,7 @@ const WhatsAppIntegration = () => {
   };
 
   const handleOptIn = async () => {
+    if (preferenceStatus !== 'ready' || loading) return;
     if (!phoneNumber) {
       alert('Please enter your phone number');
       return;
@@ -99,6 +107,7 @@ const WhatsAppIntegration = () => {
   };
 
   const handleOptOut = async () => {
+    if (preferenceStatus !== 'ready' || loading) return;
     if (!confirm('Are you sure you want to stop receiving WhatsApp notifications?')) {
       return;
     }
@@ -236,12 +245,23 @@ const WhatsAppIntegration = () => {
                 <input
                   type="tel"
                   value={phoneNumber}
+                  disabled={preferenceStatus !== 'ready' || loading}
                   onChange={(e) => setPhoneNumber(e.target.value)}
                   placeholder="+14155551234"
                   className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-all"
                 />
               </div>
-              <div className="flex items-center space-x-4">
+              {preferenceStatus === 'loading' && (
+                <p role="status">Loading notification preferences...</p>
+              )}
+              {preferenceStatus === 'error' && (
+                <div>
+                  <p role="alert" className="text-red-700">Unable to verify notification preferences.</p>
+                  <button type="button" className="text-indigo-700 underline mt-2"
+                    onClick={checkUserOptInStatus}>Retry preferences</button>
+                </div>
+              )}
+              {preferenceStatus === 'ready' && <div className="flex items-center space-x-4">
                 {userOptedIn ? (
                   <button
                     onClick={handleOptOut}
@@ -262,7 +282,7 @@ const WhatsAppIntegration = () => {
                 <span className={`px-4 py-2 rounded-full text-sm font-bold ${userOptedIn ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}`}>
                   {userOptedIn ? '✅ Subscribed' : '❌ Not Subscribed'}
                 </span>
-              </div>
+              </div>}
             </div>
           </div>
 

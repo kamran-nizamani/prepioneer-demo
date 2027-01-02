@@ -159,7 +159,49 @@ const login = async (req, res) => {
   }
 };
 
+/**
+ * Return only the current authenticated user's public-to-self profile.
+ * Preferences are read from the database, not from JWT claims or query parameters.
+ */
+const profile = async (req, res) => {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: req.user.userId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        whatsappNumber: true,
+        whatsappOptIn: true
+      }
+    });
+    if (!user) {
+      return res.status(401).json({
+        error: 'Unauthorized',
+        message: 'Account is no longer available'
+      });
+    }
+    if (user.role !== req.user.role) {
+      return res.status(403).json({
+        error: 'Forbidden',
+        message: 'Account role changed; sign in again'
+      });
+    }
+    const { whatsappNumber, ...identity } = user;
+    return res.json({ user: { ...identity, phoneNumber: whatsappNumber } });
+  } catch {
+    // Do not return storage errors or account details.
+    console.error('Unable to load authenticated profile');
+    return res.status(500).json({
+      error: 'Internal Server Error',
+      message: 'Unable to load profile'
+    });
+  }
+};
+
 module.exports = {
   signup,
-  login
+  login,
+  profile
 };
