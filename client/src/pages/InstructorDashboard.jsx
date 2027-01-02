@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../config/api';
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
@@ -31,7 +32,7 @@ const InstructorDashboard = () => {
   // Fetch platform metrics
   const fetchMetrics = async () => {
     try {
-      const response = await fetch('http://localhost:5000/api/admin/metrics', {
+      const response = await fetch(`${API_BASE_URL}/admin/metrics`, {
         headers: {
           'Authorization': `Bearer ${token}`
         }
@@ -52,7 +53,7 @@ const InstructorDashboard = () => {
   // Fetch student performance data
   const fetchPerformance = async () => {
     try {
-      const response = await fetch('http://localhost:5000/api/admin/performance', {
+      const response = await fetch(`${API_BASE_URL}/admin/performance`, {
         headers: {
           'Authorization': `Bearer ${token}`
         }
@@ -122,7 +123,7 @@ const InstructorDashboard = () => {
     }
 
     try {
-      const response = await fetch('http://localhost:5000/api/admin/content/create', {
+      const response = await fetch(`${API_BASE_URL}/admin/content/create`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
