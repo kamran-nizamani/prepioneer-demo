@@ -70,3 +70,53 @@ it('shows a confirmed unsubscribed user without a saved number', async () => {
   await waitFor(() => expect(screen.getByPlaceholderText('+14155551234').disabled).toBe(false));
   expect(screen.getByPlaceholderText('+14155551234').value).toBe('');
 });
+
+it('does not offer new opt-ins or manual delivery without recipient verification', async () => {
+  profile.mockResolvedValue({ data: { user: { ...fixtureUser, phoneNumber: null, whatsappOptIn: false } } });
+  await openPreferences();
+  await screen.findByText('❌ Not Subscribed');
+  expect(screen.queryByRole('button', { name: /Opt In to Notifications/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /Send Test Message/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /Send Message/ })).toBeNull();
+  expect(screen.getByText(/new opt-ins and manual delivery are paused/i)).toBeTruthy();
+  expect(axios.post).toHaveBeenCalledTimes(1);
+});
+
+it('withdraws consent only after the server confirms it', async () => {
+  profile.mockResolvedValue({ data: { user: { ...fixtureUser, phoneNumber: fixtureNumber, whatsappOptIn: true } } });
+  const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(true);
+  const alert = vi.spyOn(window, 'alert').mockImplementation(() => {});
+  try {
+    await openPreferences();
+    await screen.findByText('✅ Subscribed');
+    axios.post.mockResolvedValueOnce({ data: { success: true, data: { whatsappOptIn: false } } });
+    fireEvent.click(screen.getByRole('button', { name: /Opt Out/ }));
+    await screen.findByText('❌ Not Subscribed');
+    expect(axios.post).toHaveBeenLastCalledWith(
+      'http://localhost:5000/api/whatsapp/opt-out', {},
+      { headers: { Authorization: 'Bearer fixture-session' } },
+    );
+  } finally {
+    confirmation.mockRestore();
+    alert.mockRestore();
+  }
+});
+
+it('does not report unsubscribed after an ambiguous opt-out response', async () => {
+  profile.mockResolvedValue({ data: { user: { ...fixtureUser, phoneNumber: fixtureNumber, whatsappOptIn: true } } });
+  const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(true);
+  const alert = vi.spyOn(window, 'alert').mockImplementation(() => {});
+  try {
+    await openPreferences();
+    await screen.findByText('✅ Subscribed');
+    // A 200 with no confirmed false value is not proof of withdrawal.
+    axios.post.mockResolvedValueOnce({ data: { success: true } });
+    fireEvent.click(screen.getByRole('button', { name: /Opt Out/ }));
+    await screen.findByRole('alert');
+    expect(screen.queryByText('❌ Not Subscribed')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Retry preferences' })).toBeTruthy();
+  } finally {
+    confirmation.mockRestore();
+    alert.mockRestore();
+  }
+});
